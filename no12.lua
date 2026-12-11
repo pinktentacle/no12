@@ -18,6 +18,7 @@
 engine.name = "No12"
 
 local shapes = include("lib/lcd_shapes")
+local Splash = include("lib/splash")
 
 local DATA = _path.data .. "no12/"
 local S = 128 / 314 -- the browser LCD's pixels, to the norns screen's
@@ -120,6 +121,25 @@ local slave = { last = nil, interval = 0.375, pos = 0 }
 
 local FINGERS = 22 -- 16 buttons, then sound, pattern, bpm, fx, write, special
 local FUNCTION_NAMES = { "sound", "pattern", "bpm", "fx", "write", "special" }
+
+-- the opening plays until splash_t0 + Splash.DUR, or a key
+local splash_t0 = nil
+
+local function splashing()
+  return splash_t0 ~= nil and util.time() < splash_t0 + Splash.DUR
+end
+
+-- the opening is over, in time or by a key: the tempo shows now, as it
+-- did at start
+local function end_splash()
+  splash_t0 = nil
+  bpm_shown_until = util.time() + 2
+end
+
+local function skip_splash()
+  if splashing() then end_splash(); return true end
+  return false
+end
 
 local function reset_anim()
   anim = {
@@ -1057,7 +1077,14 @@ local function draw(f)
   screen.update()
 end
 
-function redraw() draw(frame_state()) end
+function redraw()
+  if splashing() then
+    Splash.draw(util.time() - splash_t0)
+    screen.update()
+    return
+  end
+  draw(frame_state())
+end
 
 -- ---------------------------------------------------------------- grid (optional): the keypad
 
@@ -1128,7 +1155,8 @@ end
 g.key = function(x, y, z)
   local id = "g" .. x .. "," .. y
   if z == 1 then
-    if wake() then
+    -- a press that ends the opening is spent doing so, and its release too
+    if skip_splash() or wake() then
       consumed[id] = true
       return
     end
@@ -1172,7 +1200,7 @@ local function target_of(i)
 end
 
 function enc(n, d)
-  if wake() then return end
+  if skip_splash() or wake() then return end
   if n == 1 then
     if fx_held and keyed["fx"] and held[2] then
       -- holding FX, E1 runs along the keys: the effects
@@ -1190,7 +1218,8 @@ function enc(n, d)
 end
 
 function key(n, z)
-  if z == 1 and wake() then
+  -- a press that ends the opening is spent doing so, and its release too
+  if z == 1 and (skip_splash() or wake()) then
     consumed[n] = true
     return
   end
@@ -1419,6 +1448,16 @@ local function tick()
   check_alarm()
   -- five minutes of nothing and the LCD keeps only the clock, as the PO's does
   if not playing and not sleeping and now - idle_since >= 300 then sleeping = true end
+  -- the opening, drawn every frame while it plays
+  if splash_t0 then
+    if splashing() then
+      Splash.draw(now - splash_t0)
+      screen.update()
+      Splash.grid(g, now - splash_t0)
+      return
+    end
+    end_splash()
+  end
   local f = frame_state()
   local sig = signature(f)
   if sig ~= last_sig or now - last_draw > 1 then
@@ -1439,6 +1478,7 @@ end
 local SYNC_NAMES = { "SY0", "SY1", "SY2", "SY3", "SY4", "SY5" }
 
 function init()
+  splash_t0 = util.time()
   reset_anim()
   default_patterns()
   idle_since = util.time()
