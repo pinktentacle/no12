@@ -207,14 +207,15 @@ function S.draw(t)
 end
 
 -- the grid's keypad plays along, softly, and fades with the opening
-function S.grid(g, t)
+function S.grid(g, t, cols, rows)
   g:all(0)
+  local w = 2 * (math.min(cols, rows) // 8)
   local f = util.clamp(S.DUR - t, 0, 1)
   for i = 0, 15 do
     local l = lv(key_level(i, t) * 0.45 * f)
     local c, r = i % 4, i // 4
-    for dx = 0, 1 do
-      for dy = 0, 1 do g:led(1 + c * 2 + dx, 1 + r * 2 + dy, l) end
+    for dx = 0, w - 1 do
+      for dy = 0, w - 1 do g:led(1 + c * w + dx, 1 + r * w + dy, l) end
     end
   end
   g:refresh()

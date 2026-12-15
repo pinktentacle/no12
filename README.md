@@ -31,7 +31,17 @@ The PO-12 is played with chords — hold a button, press another. On norns a
 
 To choose a sound: finger on *sound*, hold K2, turn E1 to a number, press
 K3. To write it: hold K1 and press the steps. Everything in the PO-12's own
-guide works the same way. A grid plays like the device, with real chords.
+guide works the same way.
+
+**Grid** (optional): it plays like the device, with real chords: the sixteen
+buttons as 2×2 pads on the left, the function buttons beside them, knobs A
+and B as two faders on the right.
+
+On a grid of 64 the buttons are two keys wide and one high, the functions
+below them (sound, pattern, bpm, write; special, fx, play), the knobs the
+last two rows, from left to right. On a grid of 256 the lower half is the
+pattern: sixteen steps across, eight sounds down (1 to 8, or 9 to 16 when
+the sound chosen is one of them), a key to write or clear a step.
 
 ## Credits
 

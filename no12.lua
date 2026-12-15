@@ -94,6 +94,11 @@ local held = { false, false, false }
 local redraw_metro = nil
 local C = { bg = 12, off = 9, on = 0, bezel = 0 }
 local g = grid.connect()
+-- the grid's keys across and down: 8 x 8, 16 x 8 or 16 x 16
+local function grid_size()
+  local c, r = g.cols or 0, g.rows or 0
+  return c > 0 and math.min(c, 16) or 16, r > 0 and math.min(r, 16) or 8
+end
 
 -- the effects: the one punched in now, and the FX button being held
 local fx_punch = nil
@@ -1091,39 +1096,85 @@ end
 -- Each numbered button is a 2x2 pad; the function buttons sit beside them;
 -- knobs A and B are two faders. A grid has as many fingers as you do, so
 -- every chord of the PO-12 is played on it as on the device.
-local GRID_FUNCS = {
+--
+-- By the number of keys: the size of the sixteen pads, where each function
+-- button is, the faders (upright in two columns, or lying in two rows). On
+-- 256 keys the lower half is the pattern itself: sixteen steps across, the
+-- eight sounds around the one chosen.
+local UP = {
+  w = 2, h = 2, fw = 2, fh = 2, a = 15, b = 16,
   { name = "sound", x = 10, y = 1 }, { name = "special", x = 12, y = 1 },
   { name = "pattern", x = 10, y = 3 }, { name = "fx", x = 12, y = 3 },
   { name = "bpm", x = 10, y = 5 }, { name = "play", x = 12, y = 5 },
   { name = "write", x = 10, y = 7 },
 }
+local LAYOUT = {
+  [64] = {
+    w = 2, h = 1, fw = 2, fh = 1, a = 7, b = 8, lying = true,
+    { name = "sound", x = 1, y = 5 }, { name = "pattern", x = 3, y = 5 },
+    { name = "bpm", x = 5, y = 5 }, { name = "write", x = 7, y = 5 },
+    { name = "special", x = 1, y = 6 }, { name = "fx", x = 3, y = 6 },
+    { name = "play", x = 5, y = 6 },
+  },
+  [128] = UP,
+  [256] = UP,
+}
 
-local function grid_func_at(x, y)
-  for _, fn in ipairs(GRID_FUNCS) do
-    if x >= fn.x and x <= fn.x + 1 and y >= fn.y and y <= fn.y + 1 then return fn.name end
+local function grid_layout()
+  local cols, rows = grid_size()
+  return LAYOUT[cols < 16 and 64 or (rows > 8 and 256 or 128)]
+end
+
+-- the key is on a numbered button, a function button or a fader (its level)
+local function grid_at(x, y)
+  local L = grid_layout()
+  if x <= 4 * L.w and y <= 4 * L.h then
+    return "number", (y - 1) // L.h * 4 + (x - 1) // L.w + 1
   end
+  for _, fn in ipairs(L) do
+    if x >= fn.x and x < fn.x + L.fw and y >= fn.y and y < fn.y + L.fh then return "function", fn.name end
+  end
+  if y > 8 then return "step", (selected_sound > 8 and 8 or 0) + y - 8 end
+  local line, level = x, 9 - y
+  if L.lying then line, level = y, x end
+  if line == L.a then return "a", level end
+  if line == L.b then return "b", level end
 end
 
 local function grid_redraw()
   g:all(0)
   if not sleeping then
+    local L = grid_layout()
+    local _, rows = grid_size()
+    local function pad(x, y, w, h, l)
+      for dx = 0, w - 1 do
+        for dy = 0, h - 1 do g:led(x + dx, y + dy, l) end
+      end
+    end
     for n = 1, 16 do
-      local c, r = (n - 1) % 4, math.floor((n - 1) / 4)
-      local l = LIGHT[number_status(n)]
-      for dx = 0, 1 do
-        for dy = 0, 1 do g:led(1 + c * 2 + dx, 1 + r * 2 + dy, l) end
-      end
+      pad(1 + (n - 1) % 4 * L.w, 1 + (n - 1) // 4 * L.h, L.w, L.h, LIGHT[number_status(n)])
     end
-    for _, fn in ipairs(GRID_FUNCS) do
-      local l = math.max(3, LIGHT[function_status(fn.name)])
-      for dx = 0, 1 do
-        for dy = 0, 1 do g:led(fn.x + dx, fn.y + dy, l) end
-      end
+    for _, fn in ipairs(L) do
+      pad(fn.x, fn.y, L.fw, L.fh, math.max(3, LIGHT[function_status(fn.name)]))
     end
-    local ka, kb = knobs_at(selected_sound, playing and math.floor(current_beat()) % 16 or nil)
-    for y = 1, 8 do
-      g:led(15, y, ka >= 9 - y and 10 or 2)
-      g:led(16, y, kb >= 9 - y and 10 or 2)
+    local at = playing and math.floor(current_beat()) % 16 or nil
+    local ka, kb = knobs_at(selected_sound, at)
+    for i = 1, 8 do
+      local x, y = L.a, 9 - i
+      if L.lying then x, y = i, L.a end
+      g:led(x, y, ka >= i and 10 or 2)
+      x, y = L.b, 9 - i
+      if L.lying then x, y = i, L.b end
+      g:led(x, y, kb >= i and 10 or 2)
+    end
+    for y = 9, rows do
+      local _, n = grid_at(1, y)
+      for x = 1, 16 do
+        local here = at == x - 1
+        local l = here and 4 or (n == selected_sound and 2 or 0)
+        if patterns[selected_pattern][x][n] then l = here and 15 or (n == selected_sound and 11 or 6) end
+        g:led(x, y, l)
+      end
     end
   end
   g:refresh()
@@ -1164,31 +1215,30 @@ g.key = function(x, y, z)
     consumed[id] = nil
     return
   end
-  if x <= 8 then
-    local n = math.floor((y - 1) / 2) * 4 + math.floor((x - 1) / 2) + 1
+  local what, n = grid_at(x, y)
+  if what == "number" then
     pad_count[n] = (pad_count[n] or 0) + (z == 1 and 1 or -1)
     if z == 1 and pad_count[n] == 1 then press(n) end
     if z == 0 and pad_count[n] <= 0 then
       pad_count[n] = nil
       release(n)
     end
-  elseif x >= 15 then
+  elseif what == "a" or what == "b" then
     if z == 1 then
-      local which = x == 15 and "a" or "b"
-      local level = 9 - y
+      local level = n
       if is_held("bpm") or alarm_setting then
         -- the faders turn as the knobs do, a step a key
-        turn_knob(which, level >= 5 and 1 or -1)
+        turn_knob(what, level >= 5 and 1 or -1)
       else
-        local t = which == "a" and knob_a or knob_b
+        local t = what == "a" and knob_a or knob_b
         if level == 1 and t[selected_sound] == 1 then level = 0 end
-        turn_knob(which, (level - t[selected_sound]) * 4)
+        turn_knob(what, (level - t[selected_sound]) * 4)
       end
     end
-  else
-    local name = grid_func_at(x, y)
-    if not name then return end
-    if z == 1 then press(name) else release(name) end
+  elseif what == "function" then
+    if z == 1 then press(n) else release(n) end
+  elseif what == "step" then
+    if z == 1 then toggle_note(selected_pattern, x, n) end
   end
 end
 
@@ -1453,7 +1503,7 @@ local function tick()
     if splashing() then
       Splash.draw(now - splash_t0)
       screen.update()
-      Splash.grid(g, now - splash_t0)
+      Splash.grid(g, now - splash_t0, grid_size())
       return
     end
     end_splash()
