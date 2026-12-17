@@ -1,11 +1,10 @@
 # no12
 
+![the opening](screenshots/opening.png)
+
 A pocket operator rhythm machine for norns: sixteen sounds, sixteen steps,
 sixteen patterns, and the PO-12's effects, on a screen drawn like its LCD —
 the sewing machine and the drummer included.
-
-![no12 playing](screenshots/playing.png)
-![choosing the tempo](screenshots/tempo.png)
 
 ## Install
 
@@ -29,9 +28,24 @@ The PO-12 is played with chords — hold a button, press another. On norns a
 | E2 / E3 | knobs A / B of the sound |
 | K1 + K3 | next tempo |
 
+On the screen, the four round shapes on the left show the pattern number. While
+the machine plays, the digits at the top right show a dash and the number of
+the sound. The two reels, A and B, show the knobs of the sound. The sixteen
+dashes under the picture are the beats, and the bright one is the beat that
+plays. Below the LCD, the row of small squares is the sixteen buttons, then
+the function buttons; the short line under one is the finger.
+
+![no12 playing](screenshots/playing.png)
+
 To choose a sound: finger on *sound*, hold K2, turn E1 to a number, press
 K3. To write it: hold K1 and press the steps. Everything in the PO-12's own
 guide works the same way.
+
+K1 + K3 steps through the tempos. The name of the one you are in lights at
+the top left (HIP-HOP, DISCO or TECHNO), and for a moment the digits show the
+bpm.
+
+![choosing the tempo](screenshots/tempo.png)
 
 **Grid** (optional): it plays like the device, with real chords: the sixteen
 buttons as 2×2 pads on the left, the function buttons beside them, knobs A
